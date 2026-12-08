@@ -1,5 +1,17 @@
 # Die Lage Changelog
 
+## v2.1.10
+
+Maintenance release after a full code audit. No new features, no changed settings.
+
+- Fixed: `install.sh` and `uninstall.sh` cleared Die-Lage-named cache entries with a pattern that also matched the helper's own data cache `~/.cache/die-lage`. Every update therefore threw away cached headlines, weather, update-check state and feed backoff, and a normal uninstall deleted the cache although it promised to keep it. The data cache is now excluded; only `--purge` removes it.
+- Fixed: the release ZIPs had no top-level folder, so the documented `cd die-lage-latest` failed and the files landed directly in `~/Downloads`. Both ZIPs now unpack into `die-lage-latest/`. New `tools/build-release.sh` builds all assets reproducibly and verifies the layout.
+- Fixed: the OpenWeather logo was fetched from openweathermap.org even with Open-Meteo selected, because an invisible QML `Image` still loads its source. The URL is now only set when OpenWeather is the active provider.
+- Fixed: the AppStream screenshot URLs pointed to files that no longer exist; the screenshot now comes from the KDE Store gallery.
+- `uninstall.sh` honours `DIELAGE_SKIP_SYSTEMD=1` like the installer, so sandboxed release checks cannot stop the real user services.
+- Cleanup: removed unused imports and a duplicated system-defaults fallback in the helper's config merge (behaviour unchanged, verified against the previous version).
+- Release checks: an update keeps `~/.cache/die-lage`, a non-purge uninstall keeps config and cache, `--purge` removes both.
+
 ## v2.1.9
 
 Cross-distribution update-check and memory-safety release.

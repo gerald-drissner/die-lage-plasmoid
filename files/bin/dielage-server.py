@@ -431,7 +431,14 @@ def merge_config(data: dict) -> dict:
     if data.get("nina_codes") == old_default_nina_codes:
         data["nina_codes"] = copy.deepcopy(defaults["nina_codes"])
     data.setdefault("prayer", copy.deepcopy(defaults["prayer"]))
-    data.setdefault("system", copy.deepcopy(defaults.get("system", {"show_info": True, "show_network": True, "show_public_network": False, "show_vpn": True, "vpn_label": "", "show_updates": True})))
+    # Last-resort literal only matters if the shipped defaults lack "system".
+    system_defaults = defaults.get("system", {"show_info": True, "show_network": True, "show_public_network": False, "show_vpn": True, "vpn_label": "", "show_updates": True})
+    system = data.setdefault("system", copy.deepcopy(system_defaults))
+    if not isinstance(system, dict):
+        system = copy.deepcopy(system_defaults)
+        data["system"] = system
+    for key, value in system_defaults.items():
+        system.setdefault(key, value)
     data["fetch_interval_minutes"] = clamp_int(data.get("fetch_interval_minutes", defaults["fetch_interval_minutes"]), defaults["fetch_interval_minutes"], 1, 1440)
     data["system_interval_minutes"] = clamp_int(data.get("system_interval_minutes", defaults.get("system_interval_minutes", 3)), defaults.get("system_interval_minutes", 3), 1, 1440)
     data["local_server_port"] = local_server_port(data)
@@ -473,13 +480,6 @@ def merge_config(data: dict) -> dict:
     markets.setdefault("provider_mode", defaults["markets"].get("provider_mode", "auto"))
     markets.setdefault("stocks", copy.deepcopy(defaults["markets"].get("stocks", [])))
     migrate_indices(markets)
-
-    system = data.setdefault("system", {})
-    if not isinstance(system, dict):
-        system = copy.deepcopy(defaults.get("system", {"show_info": True, "show_network": True, "show_public_network": False, "show_vpn": True, "vpn_label": "", "show_updates": True}))
-        data["system"] = system
-    for key, value in defaults.get("system", {"show_info": True, "show_network": True, "show_public_network": False, "show_vpn": True, "vpn_label": "", "show_updates": True}).items():
-        system.setdefault(key, value)
 
     # New in v1.51: block_order is a top-level list. Repair it the same way
     # the QML does: keep known ids in their stored order, drop unknowns,
@@ -669,7 +669,7 @@ def read_json_post_body(handler) -> dict:
 
 
 def _api_probe_json(url: str, headers: dict[str, str], max_bytes: int = 300_000) -> dict:
-    request_headers = {"User-Agent": "DieLage/2.1.9 (+https://github.com/gerald-drissner/die-lage-plasmoid)"}
+    request_headers = {"User-Agent": "DieLage/2.1.10 (+https://github.com/gerald-drissner/die-lage-plasmoid)"}
     request_headers.update(headers)
     req = urllib.request.Request(url, headers=request_headers)
     with urllib.request.urlopen(req, timeout=12) as resp:
@@ -815,7 +815,7 @@ def tool_status() -> dict:
     return {
         "ok": True,
         "service": "com.drissner.dielage",
-        "version": "2.1.9",
+        "version": "2.1.10",
         "required": required,
         "recommended": recommended,
         "optional": optional,
@@ -942,7 +942,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
 
         if path == "/status":
-            self._send_json({"ok": True, "service": "com.drissner.dielage", "version": "2.1.9", "local_server_port": PORT, "port_range_min": PORT_MIN, "port_range_max": PORT_MAX})
+            self._send_json({"ok": True, "service": "com.drissner.dielage", "version": "2.1.10", "local_server_port": PORT, "port_range_min": PORT_MIN, "port_range_max": PORT_MAX})
         elif path == "/rss.json":
             self._send_json_file(CACHE_FILE)
         elif path == "/config":

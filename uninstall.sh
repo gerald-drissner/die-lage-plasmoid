@@ -46,10 +46,16 @@ UNITS=(
     "dielage-local-server.service"
 )
 
-for unit in "${UNITS[@]}"; do
-    systemctl --user stop "$unit" >/dev/null 2>&1 || true
-    systemctl --user disable "$unit" >/dev/null 2>&1 || true
-done
+# DIELAGE_SKIP_SYSTEMD=1 is a release-test hook, as in install.sh: a sandboxed
+# HOME does not isolate the systemd user bus, so without it a test run would
+# stop the real services of the person running the checks.
+SKIP_SYSTEMD="${DIELAGE_SKIP_SYSTEMD:-0}"
+if [ "$SKIP_SYSTEMD" != "1" ]; then
+    for unit in "${UNITS[@]}"; do
+        systemctl --user stop "$unit" >/dev/null 2>&1 || true
+        systemctl --user disable "$unit" >/dev/null 2>&1 || true
+    done
+fi
 
 # Remove unit files themselves so they don't reappear after a daemon-reload.
 for unit in "${UNITS[@]}"; do
@@ -65,8 +71,10 @@ find "$HOME/.config/systemd/user" -type l \
        -o -name 'dielage-cache-boot.service' \
        -o -name 'dielage-local-server.service' \) \
     -delete 2>/dev/null || true
-systemctl --user daemon-reload >/dev/null 2>&1 || true
-systemctl --user reset-failed "${UNITS[@]}" >/dev/null 2>&1 || true
+if [ "$SKIP_SYSTEMD" != "1" ]; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    systemctl --user reset-failed "${UNITS[@]}" >/dev/null 2>&1 || true
+fi
 
 # ---- Remove helper scripts --------------------------------------------------
 rm -f "$HOME/.local/bin/dielage-cache.py"
@@ -92,9 +100,13 @@ shopt -u nullglob
 # Keep the normal uninstaller polite: remove Die-Lage-specific cache entries
 # and rebuild KDE's service cache, but do not wipe all Plasma/QML caches.
 # emergency-clean-dielage.sh remains available for the rare broken-cache case.
-find "$HOME/.cache" -maxdepth 4 \( -iname '*dielage*' -o -iname '*die-lage*' -o -iname '*com.drissner.dielage*' \) -exec rm -rf {} + 2>/dev/null || true
+# ~/.cache/die-lage is the helper's data cache; it is kept unless --purge is
+# given, as promised above. Before 2.1.10 this pattern deleted it as well.
+find "$HOME/.cache" -maxdepth 4 -path "$HOME/.cache/die-lage" -prune -o \
+    \( -iname '*dielage*' -o -iname '*die-lage*' -o -iname '*com.drissner.dielage*' \) \
+    -exec rm -rf {} + 2>/dev/null || true
 
-if command -v kbuildsycoca6 >/dev/null 2>&1; then
+if [ "$SKIP_SYSTEMD" != "1" ] && command -v kbuildsycoca6 >/dev/null 2>&1; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 fi
 

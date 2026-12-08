@@ -3,7 +3,6 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 import tempfile
-import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SPEC = importlib.util.spec_from_file_location("du", ROOT / "files/bin/dielage_updates.py")

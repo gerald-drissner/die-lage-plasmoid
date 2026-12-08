@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Pre-release checks for Die Lage v2.1.9.
+# Pre-release checks for Die Lage v2.1.10.
 # Run from the unpacked release folder. Exits non-zero on the first failure.
 
 set -euo pipefail
 cd -- "$(cd -- "$(dirname -- "$0")" && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
 
-VERSION="2.1.9"
+VERSION="2.1.10"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok()   { echo "  ok  $*"; }
 CHECK_TMP="$(mktemp -d)"
@@ -29,7 +29,7 @@ for name in ("files/bin/dielage-cache.py", "files/bin/dielage_updates.py", "file
     compile(Path(name).read_text(encoding="utf-8"), name, "exec")
 PY
 ok "Python sources compile"
-for f in install.sh uninstall.sh emergency-clean-dielage.sh release-checks-v2.1.9.sh; do
+for f in install.sh uninstall.sh emergency-clean-dielage.sh release-checks-v2.1.10.sh tools/build-release.sh; do
     bash -n "$f" || fail "$f syntax"
 done
 ok "shell scripts parse"
@@ -48,7 +48,10 @@ root = ET.parse("files/plasmoid/metadata.appdata.xml").getroot()
 releases = root.find("releases")
 assert releases is not None and len(releases), "AppStream releases missing"
 assert releases[0].attrib.get("version") == want, releases[0].attrib
-assert releases[0].attrib.get("date") == "2026-09-28", releases[0].attrib
+assert releases[0].attrib.get("date") == "2026-12-08", releases[0].attrib
+for shot in root.iter("image"):
+    assert shot.text and shot.text.startswith("https://"), shot.text
+    assert "drissner.media/die-lage/" not in shot.text, "dead screenshot URL"
 assert root.findtext("id") == d["KPlugin"]["Id"]
 PY
 ok "metadata.json and AppStream metadata valid, latest release ${VERSION}"
@@ -286,7 +289,7 @@ PY
 ok "systemd units keep the expected privacy/resource hardening"
 
 echo "-- release-specific UI sanity --"
-python3 - <<'PY' || fail "v2.1.9 UI sanity"
+python3 - <<'PY' || fail "UI sanity"
 from pathlib import Path
 import re, json
 qml = Path("files/plasmoid/contents/ui/main.qml").read_text(encoding="utf-8")
@@ -295,7 +298,8 @@ assert '"weatherApiOk": "OpenWeather-API-Key funktioniert."' in qml
 assert "{location}" not in re.search(r'readonly property var i18n(?:En|De):.*?function t\(', qml, re.S).group(0)
 server = Path("files/bin/dielage-server.py").read_text(encoding="utf-8")
 assert '"reason": "ok"' in server and '"location"' not in re.search(r'def check_openweather_api\(.*?\n\n', server, re.S).group(0)
-# v2.1.9 live-UI fixes
+# live-UI fixes from 2.1.9
+assert 'source: visible ? "https://openweathermap.org/' in qml, "OpenWeather logo must only load when visible"
 assert 'id: weatherSourceInfoButton' in qml and 'id: weatherSourcePopup' in qml
 assert 'Weather data provided by OpenWeather' in qml
 assert 'logo_white_cropped.png' in qml
@@ -307,8 +311,8 @@ assert '"news_age_color_minutes": root.newsAgeWindowMinutesValue()' in qml
 PY
 ok "OpenWeather success text, subtle attribution, refresh spinners and RSS age scale are wired"
 
-echo "-- v2.1.9 update-check safety --"
-python3 - <<'PY' || fail "v2.1.9 update-check wiring"
+echo "-- update-check safety --"
+python3 - <<'PY' || fail "update-check wiring"
 import json, pathlib
 cfg = json.loads(pathlib.Path("files/config/default-config.json").read_text(encoding="utf-8"))
 s = cfg["system"]
@@ -338,6 +342,10 @@ cat > "$DL_SANDBOX/.config/die-lage/config.json" <<'JSON'
 JSON
 mkdir -p "$DL_SANDBOX/.local/share/plasma/plasmoids/com.drissner.dielage"
 touch "$DL_SANDBOX/.local/share/plasma/plasmoids/com.drissner.dielage/old-marker"
+mkdir -p "$DL_SANDBOX/.cache/die-lage" "$DL_SANDBOX/.cache/plasmashell/qmlcache"
+printf '%s' '{"news":[]}' > "$DL_SANDBOX/.cache/die-lage/rss.json"
+touch "$DL_SANDBOX/.cache/plasmashell/qmlcache/com.drissner.dielage-main.qmlc"
+touch "$DL_SANDBOX/.cache/plasmashell/qmlcache/unrelated.qmlc"
 if ! HOME="$DL_SANDBOX" DIELAGE_SKIP_FIRST_REFRESH=1 DIELAGE_SKIP_SYSTEMD=1 timeout 120 ./install.sh >"$DL_SANDBOX/install.log" 2>&1; then
     tail -20 "$DL_SANDBOX/install.log" >&2
     fail "installer failed in sandbox"
@@ -367,8 +375,30 @@ assert (plasmoid / "contents/ui/main.qml").exists(), "plasmoid not installed"
 assert not (plasmoid / "old-marker").exists(), "old package not replaced"
 leftovers = list((plasmoid.parent).glob(".com.drissner.dielage.*"))
 assert not leftovers, f"staging leftovers: {leftovers}"
+cache = home / ".cache"
+assert (cache / "die-lage/rss.json").is_file(), "update deleted the data cache ~/.cache/die-lage"
+assert not (cache / "plasmashell/qmlcache/com.drissner.dielage-main.qmlc").exists(), "stale Die Lage QML cache kept"
+assert (cache / "plasmashell/qmlcache/unrelated.qmlc").exists(), "unrelated Plasma cache removed"
 PY
-ok "upgrade preserves user data, applies migrations, installs cleanly"
+ok "upgrade preserves user data and data cache, applies migrations, installs cleanly"
+
+echo "-- uninstaller sandbox --"
+if ! HOME="$DL_SANDBOX" DIELAGE_SKIP_SYSTEMD=1 timeout 60 ./uninstall.sh >"$CHECK_TMP/uninstall.log" 2>&1; then
+    tail -20 "$CHECK_TMP/uninstall.log" >&2
+    fail "uninstaller failed in sandbox"
+fi
+[ ! -e "$DL_SANDBOX/.local/share/plasma/plasmoids/com.drissner.dielage" ] || fail "uninstall left the plasmoid"
+[ ! -e "$DL_SANDBOX/.local/bin/dielage-server.py" ] || fail "uninstall left the helper"
+[ -f "$DL_SANDBOX/.config/die-lage/config.json" ] || fail "uninstall without --purge removed the config"
+[ -f "$DL_SANDBOX/.cache/die-lage/rss.json" ] || fail "uninstall without --purge removed the data cache"
+[ -x "$DL_SANDBOX/.local/bin/dielage-uninstall" ] || fail "uninstall without --purge removed the installed uninstaller"
+if ! HOME="$DL_SANDBOX" DIELAGE_SKIP_SYSTEMD=1 timeout 60 ./uninstall.sh --purge >>"$CHECK_TMP/uninstall.log" 2>&1; then
+    tail -20 "$CHECK_TMP/uninstall.log" >&2
+    fail "uninstaller --purge failed in sandbox"
+fi
+[ ! -e "$DL_SANDBOX/.config/die-lage" ] || fail "--purge kept the config"
+[ ! -e "$DL_SANDBOX/.cache/die-lage" ] || fail "--purge kept the data cache"
+ok "uninstall keeps config and cache; --purge removes them"
 
 FRESH_HOME="$CHECK_TMP/fresh-home"
 mkdir -p "$FRESH_HOME"
@@ -401,7 +431,8 @@ for f in files/bin/dielage-cache.py files/bin/dielage_updates.py files/bin/diela
          files/systemd/dielage-cache.service files/systemd/dielage-cache.timer \
          files/systemd/dielage-cache-boot.service files/systemd/dielage-cache-boot.timer \
          files/systemd/dielage-local-server.service \
-         install.sh uninstall.sh README.md CHANGELOG.md LICENSE tests/regression.py; do
+         install.sh uninstall.sh README.md CHANGELOG.md LICENSE tests/regression.py \
+         tools/build-release.sh; do
     [ -f "$f" ] || fail "missing $f"
 done
 ok "all shipped files present"

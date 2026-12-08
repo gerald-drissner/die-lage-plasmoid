@@ -282,7 +282,11 @@ shopt -u nullglob
 # Clear only Die-Lage-specific package/QML cache entries.  The old emergency
 # cleaner still performs a full Plasma cache reset, but the normal installer
 # should not wipe unrelated Plasma caches just to update one applet.
-find "$HOME/.cache" -maxdepth 4 \( -iname '*dielage*' -o -iname '*die-lage*' -o -iname '*com.drissner.dielage*' \) -exec rm -rf {} + 2>/dev/null || true
+# ~/.cache/die-lage is the helper's data cache (headlines, weather, backoff
+# state) and must survive an update; before 2.1.10 this pattern deleted it.
+find "$HOME/.cache" -maxdepth 4 -path "$HOME/.cache/die-lage" -prune -o \
+    \( -iname '*dielage*' -o -iname '*die-lage*' -o -iname '*com.drissner.dielage*' \) \
+    -exec rm -rf {} + 2>/dev/null || true
 
 # ---- Install plasmoid package -----------------------------------------------
 # Build and validate the new package in a staging directory next to the final

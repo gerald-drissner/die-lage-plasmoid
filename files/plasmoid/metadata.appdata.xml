@@ -81,18 +81,19 @@
   </keywords>
   <screenshots>
     <screenshot type="default">
-      <image type="source" width="1364" height="2048">https://drissner.media/die-lage/screenshots/die-lage-portrait-dashboard.png</image>
-      <caption>Vertical dashboard layout on a dark desktop background</caption>
-      <caption xml:lang="de">Vertikales Dashboard auf schwarzem Desktop-Hintergrund</caption>
-    </screenshot>
-    <screenshot>
-      <image type="source" width="1218" height="1021">https://drissner.media/die-lage/screenshots/die-lage-panel-popup.png</image>
-      <caption>Panel popup view with weather, warnings, prayer times, markets and news</caption>
-      <caption xml:lang="de">Panel-Popup mit Wetter, Warnmeldungen, Gebetszeiten, Märkten und Nachrichten</caption>
+      <image type="source" width="1562" height="2739">https://images.pling.com/img/00/00/77/12/22/2359519/screenshot-die-lage-english1.png</image>
+      <caption>Vertical dashboard with warnings, weather, prayer times, system, markets and news</caption>
+      <caption xml:lang="de">Vertikales Dashboard mit Warnungen, Wetter, Gebetszeiten, System, Märkten und Nachrichten</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.1.10" date="2026-12-08">
+      <description>
+        <p>Maintenance release after a code audit. Installing an update or uninstalling without --purge no longer deletes the helper's data cache, the release ZIP unpacks into a die-lage-latest folder as the instructions say, Open-Meteo users no longer load the OpenWeather logo from the internet, and the AppStream screenshot link works again.</p>
+        <p xml:lang="de">Wartungs-Release nach einem Code-Audit. Ein Update oder eine Deinstallation ohne --purge löscht den Daten-Cache des Helpers nicht mehr, das Release-ZIP entpackt sich wie beschrieben in den Ordner die-lage-latest, bei Open-Meteo lädt das Widget das OpenWeather-Logo nicht mehr aus dem Internet, und der AppStream-Screenshot-Link funktioniert wieder.</p>
+      </description>
+    </release>
     <release version="2.1.9" date="2026-09-28">
       <description>
         <p>Separates Linux update checks from the normal System refresh, adds explicit native/Flatpak/Snap controls and a configurable interval, broadens native package-manager support, and prevents memory pressure from optional update queries. Cache refresh services now have a realistic 768 MiB safety ceiling.</p>

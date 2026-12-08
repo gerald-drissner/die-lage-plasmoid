@@ -1,18 +1,17 @@
-# Die Lage v2.1.9
+# Die Lage v2.1.10
 
-## v2.1.9 highlights
+## v2.1.10 highlights
 
-- Fixes cache-service OOM kills caused by package/update helpers exceeding the former 256 MiB service limit; cache refresh services now use a 768 MiB safety ceiling.
-- Adds a separate update-check interval, independent of the normal System refresh.
-- Adds explicit controls for native system packages, Flatpak and Snap. Flatpak and Snap are opt-in and all package sources are checked sequentially.
-- Adds low-memory protection that can postpone package checks while preserving the last successful result.
-- Broad native package-manager support covers Debian/Ubuntu, Arch derivatives, Fedora/RHEL derivatives, openSUSE, Alpine, Void, Solus, Gentoo and rpm-ostree systems, with PackageKit as a generic fallback.
-- Update checks are read-only: Die Lage never installs packages and never forces a package-metadata refresh.
+- Maintenance release after a full code audit; no new features, no changed settings.
+- Updating or uninstalling without `--purge` keeps the helper's data cache (`~/.cache/die-lage`) as documented. Earlier installers deleted it on every update.
+- The full installer ZIP now unpacks into a `die-lage-latest` folder, as the README and the widget's setup instructions say.
+- With Open-Meteo as weather source the widget no longer loads the OpenWeather logo from the internet.
+- The AppStream screenshot link works again.
 
 ## Files
 
-- KDE Store package: `die-lage-2.1.9.plasmoid`
-- Full/helper installer: `die-lage-v2.1.9.zip`
+- KDE Store package: `die-lage-2.1.10.plasmoid`
+- Full/helper installer: `die-lage-v2.1.10.zip`
 - Stable download alias: `die-lage-latest.zip`
 
 The `.plasmoid` contains the Plasma widget only. The full ZIP additionally installs/updates the local Python helpers and systemd user units.

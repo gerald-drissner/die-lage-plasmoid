@@ -5,3 +5,4 @@ KDE_STORE_CHANGELOG_v*.txt
 UPDATE_LOCAL_GITHUB_KDE_v*.md
 __pycache__/
 *.pyc
+dist/
