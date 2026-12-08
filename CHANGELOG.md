@@ -1,5 +1,9 @@
 # Die Lage Changelog
 
+## Unreleased
+
+- Public contact address in `metadata.json` and the AppStream data is now admin@drissner.media.
+
 ## v2.1.10
 
 Maintenance release after a full code audit. No new features, no changed settings.
