@@ -162,7 +162,7 @@ PlasmoidItem {
     // The visible widget version. Kept in sync with metadata.json by the
     // installer / packager. This constant is shown in the About section and
     // sent as part of the User-Agent only by the helper (not by QML).
-    readonly property string appVersion: "2.1.10"
+    readonly property string appVersion: "2.1.11"
     readonly property string projectUrl: "https://github.com/gerald-drissner/die-lage-plasmoid"
     // The asset name is intentionally stable. Every public release should upload
     // die-lage-latest.zip in addition to the versioned installer ZIP, so first-run
@@ -185,6 +185,17 @@ PlasmoidItem {
     // loadConfig() based on whether the local helper answers. Used to
     // show the helper-missing setup screen instead of an empty popup.
     property bool helperOk: true
+    // 2.1.11: Once the local helper has answered on this computer, the widget
+    // remembers it (Plasmoid.configuration.helperSeen). If the helper is then
+    // unreachable – typically for a moment after a reboot, before the systemd
+    // user service is up – the widget shows "Starting the background service"
+    // and retries every 5 s for up to 3 minutes instead of sending the user to
+    // the installer-ZIP setup screen. After that it shows repair commands for
+    // the existing service; the setup screen stays for real first installs.
+    property int helperWaitTries: 0
+    readonly property int helperWaitMaxTries: 36
+    readonly property bool helperKnown: Plasmoid.configuration.helperSeen === true
+    readonly property bool helperStarting: !root.helperOk && root.initialLoadDone && root.helperKnown && root.helperWaitTries < root.helperWaitMaxTries
     property string helperVersion: ""
     property bool helperVersionMismatch: false
     property bool initialLoadDone: false
@@ -1087,6 +1098,10 @@ PlasmoidItem {
             "helperMissingBody": "This widget needs a small local background service that fetches RSS feeds and other data in the background. If you installed the widget through the KDE Store, only the visible Plasma package is present. The local helper must be installed once from the full installer ZIP.",
             "helperMissingHint": "Click Download installer ZIP, save it to Downloads, unpack it, run the commands below, then click Retry. The ZIP unpacks to die-lage-latest and contains the helper scripts plus systemd user units. No root password is needed because the service runs as a normal systemd user service.",
             "downloadInstallerZip": "Download installer ZIP",
+            "helperStartingTitle": "Starting the background service …",
+            "helperStartingBody": "Die Lage is already set up on this computer. After a restart the local background service sometimes needs a little longer than the desktop. The widget keeps trying on its own and shows the news as soon as the service answers.",
+            "helperDownTitle": "Background service not reachable",
+            "helperDownHint": "The service was installed on this computer before, so no download is needed. These commands start it again and show its status. Only if systemd reports that the unit was not found, install the full installer ZIP again.",
             "uninstallTitle": "Complete removal",
             "uninstallText": "Plasma can remove the visible widget, but not reliably the local helper scripts, cache timer and systemd user units. Choose one command: use --purge for complete removal including settings and cache, or run dielage-uninstall without --purge to keep settings and cache.",
             "uninstallCommands": "# complete removal including settings and cache:\ndielage-uninstall --purge\n# fallback if the command is not in PATH:\n~/.local/bin/dielage-uninstall --purge\n# from the full release ZIP folder:\n./uninstall.sh --purge\n\n# keep settings and cache instead:\ndielage-uninstall",
@@ -1402,6 +1417,10 @@ PlasmoidItem {
             "helperMissingBody": "Dieses Widget braucht einen kleinen lokalen Hintergrunddienst, der RSS-Feeds und weitere Daten im Hintergrund abruft. Wenn Sie das Widget über den KDE Store installiert haben, ist nur das sichtbare Plasma-Paket vorhanden. Der lokale Helper muss einmalig aus dem vollständigen Installer-ZIP installiert werden.",
             "helperMissingHint": "Klicken Sie auf Installer-ZIP herunterladen, speichern Sie die Datei im Ordner Downloads, entpacken Sie sie, führen Sie die unten stehenden Befehle aus und klicken Sie danach auf Erneut verbinden. Das ZIP entpackt sich nach die-lage-latest und enthält Helper-Skripte sowie systemd-User-Units. Kein Root-Passwort ist nötig, weil der Dienst als normaler systemd-User-Service läuft.",
             "downloadInstallerZip": "Installer-ZIP herunterladen",
+            "helperStartingTitle": "Hintergrunddienst startet …",
+            "helperStartingBody": "Die Lage ist auf diesem Rechner schon eingerichtet. Nach einem Neustart braucht der lokale Hintergrunddienst manchmal etwas länger als der Desktop. Das Widget versucht es selbst weiter und zeigt die Nachrichten, sobald der Dienst antwortet.",
+            "helperDownTitle": "Hintergrunddienst nicht erreichbar",
+            "helperDownHint": "Der Dienst war auf diesem Rechner schon installiert, ein Download ist nicht nötig. Diese Befehle starten ihn neu und zeigen seinen Zustand. Nur wenn systemd meldet, dass die Unit nicht gefunden wurde, installieren Sie das vollständige Installer-ZIP erneut.",
             "uninstallTitle": "Komplett deinstallieren",
             "uninstallText": "Plasma kann das sichtbare Widget entfernen, aber nicht zuverlässig lokale Helper-Skripte, Cache-Timer und systemd-User-Units. Wählen Sie einen Befehl: Für vollständiges Entfernen inklusive Einstellungen und Cache verwenden Sie --purge; ohne --purge bleiben Einstellungen und Cache erhalten.",
             "uninstallCommands": "# vollständig inkl. Einstellungen und Cache entfernen:\ndielage-uninstall --purge\n# falls der Befehl nicht im PATH ist:\n~/.local/bin/dielage-uninstall --purge\n# aus dem vollständigen Release-ZIP-Ordner:\n./uninstall.sh --purge\n\n# Einstellungen und Cache behalten:\ndielage-uninstall",
@@ -1749,6 +1768,23 @@ PlasmoidItem {
             return
         }
         Qt.openUrlExternally(url)
+    }
+
+    function markHelperOk() {
+        root.helperOk = true
+        root.helperWaitTries = 0
+        if (Plasmoid.configuration.helperSeen !== true) {
+            Plasmoid.configuration.helperSeen = true
+        }
+    }
+
+    // 2.1.11: commands for a helper that was installed before but does not
+    // answer – no download, just start the existing systemd user service.
+    function helperRepairCommands() {
+        return "systemctl --user daemon-reload\n"
+            + "systemctl --user enable --now dielage-local-server.service\n"
+            + "systemctl --user restart dielage-local-server.service\n"
+            + "systemctl --user --no-pager status dielage-local-server.service"
     }
 
     function helperInstallCommands() {
@@ -2579,7 +2615,7 @@ PlasmoidItem {
                             root.uiLanguage = String(root.rssData.language) === "en" ? "en" : "de"
                         }
                         root.errorText = ""
-                        root.helperOk = true
+                        root.markHelperOk()
                     } catch (e) {
                         root.errorText = root.t("jsonError") + e
                     }
@@ -2622,7 +2658,7 @@ PlasmoidItem {
                         root.configToText(data)
                         root.configLoaded = true
                         root.errorText = ""
-                        root.helperOk = true
+                        root.markHelperOk()
                     } catch (e) {
                         root.errorText = root.t("configError") + e
                     }
@@ -3002,6 +3038,20 @@ PlasmoidItem {
         xhr.send()
     }
 
+    // 2.1.11: while a known helper is still starting, try again every 5 s.
+    Timer {
+        id: helperWaitTimer
+        interval: 5000
+        repeat: true
+        running: root.helperStarting
+        onTriggered: {
+            root.helperWaitTries += 1
+            if (!root.portDiscoveryInProgress && !root.saving) {
+                root.loadConfig()
+            }
+        }
+    }
+
     Timer {
         id: refreshPollTimer
         interval: 1500
@@ -3156,7 +3206,7 @@ PlasmoidItem {
                     } catch (e) {
                         details = ""
                     }
-                    root.helperOk = true
+                    root.markHelperOk()
                     root.errorText = ""
                     root.helperStatusMessage = root.t("helperStatusOkChecked") + details
                 } else {
@@ -3743,7 +3793,7 @@ PlasmoidItem {
             sourceComponent: root.settingsOpen
                              ? settingsComponent
                              : (!root.helperOk && root.initialLoadDone)
-                                 ? helperMissingComponent
+                                 ? (root.helperStarting ? helperStartingComponent : helperMissingComponent)
                                  : newsComponent
         }
             }   // end ColumnLayout (full representation)
@@ -7996,6 +8046,59 @@ PlasmoidItem {
         }
     }
 
+    // ---- Helper-starting screen (2.1.11) -----------------------------------
+    // Shown instead of the setup screen while a helper that answered on this
+    // computer before is not reachable yet (usually right after a reboot).
+    Component {
+        id: helperStartingComponent
+
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            Item { Layout.fillWidth: true; Layout.fillHeight: true }
+
+            QQC2.BusyIndicator {
+                Layout.alignment: Qt.AlignHCenter
+                running: root.helperStarting
+            }
+
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                text: root.t("helperStartingTitle")
+                horizontalAlignment: Text.AlignHCenter
+                font.bold: true
+                font.pixelSize: root.titleSize
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+            }
+
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.largeSpacing
+                text: root.t("helperStartingBody")
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                font.pixelSize: root.bodySize
+                opacity: 0.86
+            }
+
+            QQC2.Button {
+                Layout.alignment: Qt.AlignHCenter
+                text: root.t("retryConnection")
+                icon.name: "view-refresh"
+                font.pixelSize: root.smallSize
+                onClicked: {
+                    root.helperWaitTries = 0
+                    root.loadConfig()
+                }
+            }
+
+            Item { Layout.fillWidth: true; Layout.fillHeight: true }
+        }
+    }
+
     // ---- Helper-missing screen (v1.51) ------------------------------------
     // Shown when the local Python helper service is not reachable. Gives a
     // copy-pasteable setup command and a "Retry" button. The block is QML-
@@ -8028,7 +8131,7 @@ PlasmoidItem {
 
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
-                    text: root.t("helperMissingTitle")
+                    text: root.helperKnown ? root.t("helperDownTitle") : root.t("helperMissingTitle")
                     horizontalAlignment: Text.AlignHCenter
                     font.bold: true
                     font.pixelSize: root.titleSize
@@ -8040,7 +8143,7 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing
                     Layout.rightMargin: Kirigami.Units.largeSpacing
-                    text: root.t("helperMissingBody")
+                    text: root.helperKnown ? root.t("helperServiceHelpMissing") : root.t("helperMissingBody")
                     wrapMode: Text.WordWrap
                     elide: Text.ElideNone
                     font.pixelSize: root.bodySize
@@ -8071,7 +8174,10 @@ PlasmoidItem {
                         text: root.t("retryConnection")
                         icon.name: "view-refresh"
                         font.pixelSize: root.smallSize
-                        onClicked: root.loadConfig()
+                        onClicked: {
+                            root.helperWaitTries = 0
+                            root.loadConfig()
+                        }
                     }
                 }
 
@@ -8079,7 +8185,7 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing
                     Layout.rightMargin: Kirigami.Units.largeSpacing
-                    text: root.t("helperMissingHint")
+                    text: root.helperKnown ? root.t("helperDownHint") : root.t("helperMissingHint")
                     wrapMode: Text.WordWrap
                     elide: Text.ElideNone
                     font.pixelSize: root.smallSize
@@ -8107,7 +8213,7 @@ PlasmoidItem {
                             wrapMode: TextEdit.Wrap
                             font.family: "monospace"
                             font.pixelSize: root.smallSize
-                            text: root.helperInstallCommands()
+                            text: root.helperKnown ? root.helperRepairCommands() : root.helperInstallCommands()
                             background: null
                         }
                     }

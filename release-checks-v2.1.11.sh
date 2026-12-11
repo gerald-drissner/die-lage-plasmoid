@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Pre-release checks for Die Lage v2.1.10.
+# Pre-release checks for Die Lage v2.1.11.
 # Run from the unpacked release folder. Exits non-zero on the first failure.
 
 set -euo pipefail
 cd -- "$(cd -- "$(dirname -- "$0")" && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
 
-VERSION="2.1.10"
+VERSION="2.1.11"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok()   { echo "  ok  $*"; }
 CHECK_TMP="$(mktemp -d)"
@@ -29,7 +29,7 @@ for name in ("files/bin/dielage-cache.py", "files/bin/dielage_updates.py", "file
     compile(Path(name).read_text(encoding="utf-8"), name, "exec")
 PY
 ok "Python sources compile"
-for f in install.sh uninstall.sh emergency-clean-dielage.sh release-checks-v2.1.10.sh tools/build-release.sh; do
+for f in install.sh uninstall.sh emergency-clean-dielage.sh release-checks-v2.1.11.sh tools/build-release.sh; do
     bash -n "$f" || fail "$f syntax"
 done
 ok "shell scripts parse"
@@ -48,7 +48,7 @@ root = ET.parse("files/plasmoid/metadata.appdata.xml").getroot()
 releases = root.find("releases")
 assert releases is not None and len(releases), "AppStream releases missing"
 assert releases[0].attrib.get("version") == want, releases[0].attrib
-assert releases[0].attrib.get("date") == "2026-12-08", releases[0].attrib
+assert releases[0].attrib.get("date") == "2026-12-11", releases[0].attrib
 for shot in root.iter("image"):
     assert shot.text and shot.text.startswith("https://"), shot.text
     assert "drissner.media/die-lage/" not in shot.text, "dead screenshot URL"

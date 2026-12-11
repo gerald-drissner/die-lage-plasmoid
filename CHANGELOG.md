@@ -1,7 +1,13 @@
 # Die Lage Changelog
 
-## Unreleased
+## v2.1.11
 
+Fix for the setup screen after a reboot.
+
+- Fixed: right after a restart, Plasma can show the widget before the systemd user service `dielage-local-server.service` answers. The widget then showed the first-install screen ("Setup needed", download the installer ZIP) although everything was installed, until the next cache poll up to two minutes later.
+- The widget now remembers that the local helper has answered on this computer (new Plasma setting `helperSeen`, stored with the widget). While such a known helper is unreachable, it shows "Starting the background service …" and retries every 5 seconds for up to three minutes.
+- If the helper is still unreachable after that, the widget shows repair commands for the existing service (`systemctl --user enable --now …`, `restart`, `status`) instead of the download instructions. "Retry connection" starts another three-minute wait.
+- A computer where the helper has never answered (KDE Store first run) still gets the unchanged setup screen.
 - Public contact address in `metadata.json` and the AppStream data is now admin@drissner.media.
 
 ## v2.1.10

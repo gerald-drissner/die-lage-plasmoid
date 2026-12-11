@@ -88,6 +88,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.1.11" date="2026-12-11">
+      <description>
+        <p>After a restart, the widget no longer asks you to download and install the installer ZIP while its local background service is still starting. Once the service has answered on a computer, Die Lage remembers it, shows "Starting the background service" and keeps retrying on its own. If the service stays unreachable for three minutes, it shows repair commands for the existing service instead of the download instructions. First installs from the KDE Store still get the setup screen.</p>
+      </description>
+    </release>
     <release version="2.1.10" date="2026-12-08">
       <description>
         <p>Maintenance release after a code audit. Installing an update or uninstalling without --purge no longer deletes the helper's data cache, the release ZIP unpacks into a die-lage-latest folder as the instructions say, Open-Meteo users no longer load the OpenWeather logo from the internet, and the AppStream screenshot link works again.</p>
